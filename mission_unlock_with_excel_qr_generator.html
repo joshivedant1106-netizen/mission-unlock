@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mission Unlock - Industrial Decision Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts for Industrial/Sci-fi Tech Vibe -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- QR Code Generation Library (QRious) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .tech-font {
+      font-family: 'Orbitron', sans-serif;
+    }
+    .mono-font {
+      font-family: 'Share Tech Mono', monospace;
+    }
+    /* CRT Scanlines and Glow Effects */
+    .crt::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      z-index: 99;
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+    }
+    .glow-amber {
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+    }
+    .glow-green {
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
+    }
+    .glow-red {
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.35);
+    }
+    /* Hazard stripe background patterns */
+    .hazard-stripes {
+      background: repeating-linear-gradient(
+        -45deg,
+        #f59e0b,
+        #f59e0b 10px,
+        #1e293b 10px,
+        #1e293b 20px
+      );
+    }
+    .hazard-stripes-dark {
+      background: repeating-linear-gradient(
+        -45deg,
+        #1e293b,
+        #1e293b 10px,
+        #0f172a 10px,
+        #0f172a 20px
+      );
+    }
+    /* Animations */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(0.98); }
+    }
+    .pulse-element {
+      animation: pulse-soft 2s infinite ease-in-out;
+    }
+    /* Custom Scrollbar for Terminal style lists */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+    
+    /* Shake Animation for incorrect choices */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake {
+      animation: shake 0.4s ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-900 overflow-x-hidden relative">
+
+  <!-- Audio elements & Sound Generator Logic -->
+  <div class="hidden">
+    <button id="audio-init" class="hidden"></button>
+  </div>
+
+  <!-- Background Ambience & Decorative Elements -->
+  <div class="absolute inset-0 pointer-events-none opacity-5 z-0">
+    <div class="absolute top-10 left-10 w-96 h-96 bg-amber-500 rounded-full filter blur-[150px]"></div>
+    <div class="absolute bottom-10 right-10 w-96 h-96 bg-emerald-500 rounded-full filter blur-[150px]"></div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="flex-grow flex flex-col z-10 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">
+    
+    <!-- Top Bar Dashboard / Header -->
+    <header class="border-b border-slate-800 pb-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <!-- SVG Animated Gear/Core -->
+        <div class="relative w-12 h-12 flex-shrink-0">
+          <svg class="absolute inset-0 animate-spin text-amber-500 w-full h-full" style="animation-duration: 12s;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <circle cx="12" cy="12" r="3" stroke-width="2"></circle>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="w-3.5 h-3.5 bg-amber-500 rounded-full animate-ping opacity-75"></span>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-semibold tracking-widest text-emerald-500 uppercase mono-font">System On-Line</span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-amber-300 tech-font">
+            MISSION UNLOCK
+          </h1>
+        </div>
+      </div>
+
+      <!-- Live Dashboard Panel Info -->
+      <div class="flex flex-wrap items-center justify-end gap-3 md:gap-4 w-full md:w-auto">
+        <!-- Timer -->
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 px-4 text-center min-w-[110px] glow-amber/10">
+          <span class="text-[10px] uppercase text-slate-400 block tracking-widest font-semibold mono-font">Mission Clock</span>
+          <span id="elapsed-timer" class="text-lg font-bold text-amber-400 tracking-wider mono-font">00:00:00</span>
+        </div>
+        <!-- Integrity -->
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 px-4 text-center min-w-[110px]">
+          <span class="text-[10px] uppercase text-slate-400 block tracking-widest font-semibold mono-font">Accuracy Integrity</span>
+          <span id="integrity-value" class="text-lg font-bold text-emerald-400 tracking-wider mono-font">100%</span>
+        </div>
+        <!-- Sound Controls -->
+        <button id="sound-toggle-btn" class="bg-slate-900 border border-slate-800 hover:border-amber-500 hover:text-amber-400 transition-all rounded-lg p-3 text-slate-400 flex items-center justify-center" title="Toggle Sound Synth">
+          <svg id="sound-icon-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+          <svg id="sound-icon-off" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zm12.364-4.636l-3.536 3.536m0-3.536l3.536 3.536"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- App Flow Area: Game screens go here -->
+    <main class="flex-grow flex flex-col justify-center relative">
+
+      <!-- SCREEN 1: LOGIN / STARTING INTERFACE -->
+      <section id="login-screen" class="max-w-xl w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden shadow-2xl relative glow-amber/5 z-20">
+        <!-- Hazard Header Strip -->
+        <div class="h-2 hazard-stripes"></div>
+        <div class="p-6 md:p-8">
+          <div class="text-center mb-6">
+            <span class="text-xs font-semibold tracking-widest text-amber-500 uppercase px-3 py-1 bg-amber-500/10 rounded-full inline-block mb-3">Industrial Command Center</span>
+            <h2 class="text-3xl font-black text-slate-100 tracking-wide tech-font">SECURITY AUTHPAD</h2>
+            <p class="text-slate-400 mt-2 text-sm">Please initialize your operational profile to access the critical facility diagnostic terminals.</p>
+          </div>
+
+          <!-- Login Fields -->
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label for="operator-name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 mono-font">Operator Full Name</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                </span>
+                <input type="text" id="operator-name" required placeholder="e.g., Jane Doe" class="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all font-semibold">
+              </div>
+            </div>
+
+            <div>
+              <label for="operator-id" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 mono-font">Tactical Badge ID (Optional)</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                </span>
+                <input type="text" id="operator-id" placeholder="e.g., TS-984" class="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all font-semibold uppercase tracking-wider">
+              </div>
+            </div>
+
+            <div class="pt-4">
+              <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold py-4 rounded-lg shadow-lg hover:shadow-amber-500/20 active:translate-y-px transition-all uppercase tracking-widest text-sm flex items-center justify-center gap-2 tech-font">
+                <span>Engage Mission Decryption</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              </button>
+            </div>
+          </form>
+
+          <!-- Diagnostic loading states just for immersion -->
+          <div class="mt-6 pt-4 border-t border-slate-800/80 flex justify-between items-center text-[10px] text-slate-500 tracking-wider font-mono">
+            <span>CORE ENG: G-v2.5</span>
+            <span>SECURE GATEWAY: STABLE</span>
+            <span>ENCRYPT SYSTEM: AES-256</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: MAIN GAME DASHBOARD Terminal -->
+      <section id="game-screen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch w-full">
+        
+        <!-- SIDE PANEL: Systems Status Indicator Map -->
+        <div class="lg:col-span-3 flex flex-col gap-4">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col justify-between h-full shadow-lg relative overflow-hidden">
+            <div class="absolute top-0 right-0 h-1 text-slate-700 font-bold text-[8px] tracking-wider pr-2 select-none pointer-events-none">SYS_MAP_v1.0</div>
+            
+            <div>
+              <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest border-b border-slate-800 pb-2 mb-4 tech-font flex items-center justify-between">
+                <span>Facility Map</span>
+                <span class="text-[10px] text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded font-mono">10 Zones</span>
+              </h3>
+
+              <!-- Interactive Node Tracker Links -->
+              <div class="space-y-2" id="level-indicators-container">
+                <!-- Dynamically populated Levels List -->
+              </div>
+            </div>
+
+            <!-- Operational Warning Feed -->
+            <div class="mt-4 pt-4 border-t border-slate-800">
+              <span class="text-[10px] uppercase text-slate-500 block font-mono tracking-widest">Active Alerts Feed</span>
+              <div id="alerts-ticker" class="mt-1 h-32 text-[11px] text-amber-500/80 overflow-y-auto font-mono bg-slate-950 p-2 rounded border border-slate-800/50 leading-relaxed">
+                <!-- Alerts feed dynamic message -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MAIN TERMINAL WORKSPACE -->
+        <div class="lg:col-span-9 flex flex-col gap-4">
+          <!-- Active Decryption Unit Container -->
+          <div class="bg-slate-900 border-2 border-slate-800 rounded-xl overflow-hidden shadow-2xl relative glow-amber/5 flex flex-col justify-between min-h-[480px]">
+            
+            <!-- Terminal Header -->
+            <div class="bg-slate-950 p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 z-10">
+              <div class="flex items-center gap-3">
+                <span id="zone-status-badge" class="h-3.5 w-3.5 rounded-full bg-rose-500 animate-pulse border border-rose-500/30"></span>
+                <div>
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400 font-mono" id="current-level-index">LEVEL 01 / 10</div>
+                  <h4 class="text-sm font-bold text-slate-100 tracking-wider tech-font uppercase" id="current-level-title">Hazard Risk Judgement</h4>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 font-mono">Terminal Integrity:</span>
+                <span class="text-xs font-bold text-amber-400 font-mono px-2 py-0.5 bg-amber-500/10 border border-amber-500/20 rounded" id="terminal-integrity-tag">ACTIVE_01</span>
+              </div>
+            </div>
+
+            <!-- Terminal Main Content View -->
+            <div class="p-6 md:p-8 flex-grow flex flex-col justify-center relative">
+              
+              <!-- CRT Screen lines overlay -->
+              <div class="crt absolute inset-0 pointer-events-none opacity-40 rounded-xl"></div>
+
+              <!-- Question Section -->
+              <div id="quiz-question-container" class="space-y-6 max-w-3xl mx-auto w-full transition-all">
+                <!-- Icon and Category Subheading -->
+                <div class="flex items-center gap-3 text-amber-400">
+                  <div id="level-category-icon" class="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-500">
+                    <!-- Dynamic SVG icon for category -->
+                  </div>
+                  <div>
+                    <span class="text-xs uppercase font-mono tracking-widest text-slate-400">Active Operational Challenge</span>
+                    <h2 class="text-lg md:text-xl font-bold tracking-wide text-slate-200" id="level-question-text">
+                      You notice a small oil leak near a walkway. It is not blocking movement yet, but workers are passing frequently.
+                    </h2>
+                  </div>
+                </div>
+
+                <!-- Answer Options Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4" id="quiz-options-container">
+                  <!-- Dynamic Option Cards -->
+                </div>
+              </div>
+
+              <!-- Security Interlock / Lockout Panel (Hidden by default, shown when correct answer selected) -->
+              <div id="lockout-panel" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-6 text-center">
+                <!-- Warning Indicator Shield -->
+                <div class="w-16 h-16 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center justify-center text-emerald-400 mb-4 animate-bounce">
+                  <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                </div>
+
+                <div class="max-w-md space-y-4">
+                  <h3 class="text-2xl font-black tracking-wide text-emerald-400 uppercase tech-font">System Choice Cleared</h3>
+                  <p class="text-slate-300 text-sm">
+                    Your choice aligned with proper industrial safety policies. Terminal decryption token has been recovered from system memory.
+                  </p>
+
+                  <div class="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-3">
+                    <span class="text-[10px] font-mono tracking-widest text-slate-400 uppercase block">Terminal Decryption Code</span>
+                    <span id="revealed-unlock-code" class="text-3xl font-black text-amber-400 tracking-widest bg-slate-950 py-2.5 px-6 border border-amber-500/20 rounded inline-block select-all cursor-copy font-mono">SAFETY</span>
+                  </div>
+
+                  <div class="space-y-3">
+                    <label for="code-input-field" class="block text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">Enter Decryption Key to Disarm Zone:</label>
+                    <div class="flex gap-2 max-w-sm mx-auto">
+                      <input type="text" id="code-input-field" placeholder="INPUT CODE HERE" class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 text-center uppercase tracking-widest font-mono text-lg font-bold text-slate-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/40">
+                      <button id="inject-code-btn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 font-bold text-xs uppercase tracking-wider font-mono rounded-lg transition-all flex items-center justify-center gap-1 active:scale-95" title="Auto Inject Code">
+                        <span>Inject</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                      </button>
+                    </div>
+                    <button id="verify-code-btn" class="w-full max-w-sm mx-auto bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-extrabold py-3 rounded-lg text-sm uppercase tracking-widest tech-font flex items-center justify-center gap-2">
+                      <span>Authorize Level Disarm</span>
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4"></path></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Deviation warning banner (Hidden by default, shown briefly on incorrect selection) -->
+              <div id="deviation-banner" class="hidden absolute top-4 left-4 right-4 bg-rose-950/95 border border-rose-500/30 text-rose-200 px-4 py-3 rounded-lg flex items-center gap-3 z-25 glow-red/20 shadow-lg animate-pulse">
+                <svg class="w-6 h-6 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                <div>
+                  <span class="text-xs uppercase font-bold text-rose-500 block font-mono">Critical Parameter Deviation!</span>
+                  <span class="text-xs" id="deviation-text">Selected action threatens zone integrity. Logging penalty. Try again.</span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Terminal Footer Panel -->
+            <div class="bg-slate-950 border-t border-slate-800 p-4 flex flex-col sm:flex-row items-center justify-between gap-4 z-10 text-xs">
+              <div class="text-slate-500 font-mono flex items-center gap-2">
+                <span class="h-1.5 w-1.5 rounded-full bg-slate-500"></span>
+                <span>Active Operator:</span>
+                <span class="text-slate-300 font-bold" id="operator-display-name">Loading...</span>
+              </div>
+              <div class="text-slate-500 font-mono">
+                <span>System Security Protocol Level:</span>
+                <span class="text-amber-500 font-bold uppercase tracking-wider" id="operator-rank-display">Level 1 Tech</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Bottom Console Instruction manual card -->
+          <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="p-2 bg-slate-800 text-slate-400 rounded-lg">
+                <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              </div>
+              <div>
+                <h5 class="text-xs font-bold text-slate-200">System Command Directives</h5>
+                <p class="text-slate-400 text-[11px] leading-relaxed mt-0.5">Solve the core challenge in each sector. Analyze safety warnings and metrics properly before enacting procedures. Decrypt and input terminal keys to permanently secure zones.</p>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button id="reset-sim-btn-modal" class="px-3.5 py-1.5 border border-rose-500/20 hover:border-rose-500 text-rose-400 hover:bg-rose-500/10 transition-all rounded text-xs font-mono tracking-wider font-semibold active:scale-95">
+                ABORT SIMULATION
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: MISSION COMPLETION CERTIFICATE / OUTRO -->
+      <section id="completion-screen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full z-20">
+        
+        <!-- Canvas/Certificate Left Section -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div class="bg-slate-900 border-2 border-emerald-500/40 rounded-2xl overflow-hidden shadow-2xl relative glow-green/10 p-6 space-y-6">
+            <div class="h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-500 -mx-6 -mt-6"></div>
+            
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center justify-center text-emerald-400">
+                <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-xl font-black text-slate-100 tracking-wider tech-font uppercase">Generated Command Credential</h3>
+                <p class="text-xs text-slate-400">Dynamic 2D HTML5 Canvas rendering of your performance token badge.</p>
+              </div>
+            </div>
+
+            <!-- HTML5 CANVAS CERTIFICATE PREVIEW -->
+            <div class="border border-slate-800 bg-slate-950 rounded-xl overflow-hidden relative">
+              <canvas id="cert-canvas" class="w-full h-auto block aspect-[3/2] bg-slate-950"></canvas>
+            </div>
+
+            <!-- Image Download controls -->
+            <div class="flex flex-col sm:flex-row gap-3">
+              <button id="download-canvas-btn" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3.5 px-6 rounded-xl transition-all uppercase tracking-widest text-xs tech-font flex items-center justify-center gap-2 shadow-lg active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                <span>Save Digital Badge (.PNG)</span>
+              </button>
+              <button id="print-cert-btn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold py-3.5 px-6 rounded-xl transition-all uppercase tracking-widest text-xs tech-font flex items-center justify-center gap-2 active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                <span>Print Certificate</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Sync/Spreadsheet & QR Code Right Section -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+          
+          <!-- QR verification hub -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between shadow-lg">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h4 class="text-xs font-black uppercase text-slate-300 tracking-widest tech-font">Verification QR Code</h4>
+                <span class="text-[9px] font-mono bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded uppercase font-semibold">Decentralized Trust</span>
+              </div>
+              <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                Scan this dynamically compiled security pass to inspect, share, or run live authenticated validations on mobile or remote browsers.
+              </p>
+              
+              <!-- Centered Live QR canvas code -->
+              <div class="flex justify-center p-4 bg-slate-950 border border-slate-800/80 rounded-xl mb-4 max-w-[200px] mx-auto glow-amber/10">
+                <canvas id="qr-canvas" class="block w-[160px] h-[160px]"></canvas>
+              </div>
+            </div>
+            <div class="text-center text-[10px] text-slate-500 font-mono tracking-wide">
+              SECURITY SECURE KEY SIGNED BY G-2.5
+            </div>
+          </div>
+
+          <!-- Excel/Spreadsheet Data logging -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col gap-4">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h4 class="text-xs font-black uppercase text-slate-300 tracking-widest tech-font">Excel Data Logging</h4>
+                <span class="text-[9px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded uppercase font-semibold">CSV Stream</span>
+              </div>
+              <p class="text-xs text-slate-400 leading-relaxed mb-3">
+                Download a comprehensive spreadsheet logs to review safety parameters, decision times, accuracy metrics, and exact terminal operations. Ready to open in Microsoft Excel, Google Sheets, or Canva.
+              </p>
+            </div>
+
+            <!-- Mock Preview Row visual -->
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-[10px] font-mono space-y-1.5 text-slate-500 select-none">
+              <div class="flex justify-between border-b border-slate-900 pb-1 font-bold text-slate-400">
+                <span>Row Parameter</span>
+                <span>Active Output</span>
+              </div>
+              <div class="flex justify-between">
+                <span>OPERATOR_NAME:</span>
+                <span id="cert-operator-name" class="text-slate-300 font-bold">Jane Doe</span>
+              </div>
+              <div class="flex justify-between">
+                <span>BADGE_ID:</span>
+                <span id="cert-operator-badge" class="text-slate-300">TS-984</span>
+              </div>
+              <div class="flex justify-between">
+                <span>SYSTEM_GRADE_RANK:</span>
+                <span id="cert-operator-rank" class="text-amber-500">MASTER CONSOLE</span>
+              </div>
+              <div class="flex justify-between">
+                <span>ACCURACY_INTEGRITY:</span>
+                <span id="cert-integrity-score" class="text-emerald-400">100%</span>
+              </div>
+              <div class="flex justify-between">
+                <span>ELAPSED_TIME:</span>
+                <span id="cert-completion-time" class="text-slate-300">00:04:12</span>
+              </div>
+            </div>
+
+            <button id="export-excel-btn" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 px-6 rounded-xl transition-all uppercase tracking-widest text-xs tech-font flex items-center justify-center gap-2 active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2a4 4 0 00-4-4H5m11 0h3a2 2 0 012 2v3m-2 2H5m11-4a4 4 0 01-4-4V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a4 4 0 00-4 4v3m12-3V9"></path></svg>
+              <span>Export Excel Record (.CSV)</span>
+            </button>
+          </div>
+
+          <!-- Bottom Actions -->
+          <div class="flex flex-col sm:flex-row gap-3">
+            <button id="restart-sim-btn" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-bold py-3.5 px-6 rounded-xl transition-all uppercase tracking-widest text-xs tech-font flex items-center justify-center gap-2 active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.213 6H16"></path></svg>
+              <span>Initialize Fresh Run</span>
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- SCREEN 4: VERIFICATION MODE PREVIEW (If opening verified QR code url) -->
+      <section id="verification-screen" class="hidden max-w-xl w-full mx-auto bg-slate-900 border-2 border-amber-500 rounded-2xl overflow-hidden shadow-2xl relative glow-amber/10 p-6 md:p-8 space-y-6">
+        <div class="h-2 hazard-stripes -mx-8 -mt-8"></div>
+        
+        <div class="text-center space-y-2">
+          <div class="w-16 h-16 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center text-amber-500 mx-auto">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+          </div>
+          <h2 class="text-2xl font-black text-slate-100 tracking-wider tech-font uppercase">Verification Gateway</h2>
+          <span class="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 px-3 py-1 rounded-full uppercase font-bold inline-block tracking-widest">System Authenticated Token</span>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div class="flex justify-between border-b border-slate-900 pb-2">
+            <span class="text-slate-500">CREDENTIALED OPERATOR:</span>
+            <span id="verify-name" class="text-slate-200 font-bold">---</span>
+          </div>
+          <div class="flex justify-between border-b border-slate-900 pb-2">
+            <span class="text-slate-500">TACTICAL BADGE ID:</span>
+            <span id="verify-badge" class="text-slate-200 uppercase">---</span>
+          </div>
+          <div class="flex justify-between border-b border-slate-900 pb-2">
+            <span class="text-slate-500">ELAPSED DECISION CLOCK:</span>
+            <span id="verify-time" class="text-slate-200">---</span>
+          </div>
+          <div class="flex justify-between border-b border-slate-900 pb-2">
+            <span class="text-slate-500">DECISION ACCURACY:</span>
+            <span id="verify-accuracy" class="text-emerald-400 font-bold">---</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">AUTHENTICITY SIGNATURE:</span>
+            <span class="text-amber-500 font-bold">VERIFIED_SECURE_KEY</span>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-400 text-center leading-relaxed">
+          This digital credential corresponds to an authentic simulation evaluation. The safety decision record was parsed and approved by the system core node.
+        </p>
+
+        <button id="verify-close-btn" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3.5 rounded-xl transition-all uppercase tracking-widest text-xs tech-font flex items-center justify-center gap-2">
+          <span>Access Command Terminal</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Custom Modal Confirm Dialog Overlay -->
+    <div id="custom-confirm-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-slate-900 border-2 border-rose-500/40 rounded-2xl overflow-hidden shadow-2xl max-w-md w-full relative">
+        <div class="h-1.5 bg-rose-500"></div>
+        <div class="p-6 space-y-4">
+          <div class="flex items-center gap-3 text-rose-500">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            <h4 class="text-lg font-black tracking-wide uppercase tech-font">Abort Current Mission?</h4>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed">
+            Are you absolutely sure you want to abort the active simulation session? All completed zone decrypt and elapsed timers will be cleared.
+          </p>
+          <div class="flex gap-3 pt-2">
+            <button id="confirm-modal-abort" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-lg text-xs uppercase tracking-wider transition-all">
+              Abort Simulation
+            </button>
+            <button id="confirm-modal-cancel" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-lg text-xs uppercase tracking-wider transition-all border border-slate-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Copyright/Branding -->
+    <footer class="border-t border-slate-800/60 mt-8 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
+      <div>
+        <span>MISSION UNLOCK INDUSTRIAL DECISION SYSTEMS &copy; 2026</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span>SECURITY PROTOCOL: ONLINE</span>
+        <span class="text-amber-500 animate-pulse font-bold">STABLE ENVIRONMENT</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Audio Synth Controller Script -->
+  <script>
+    // Audio Synth Engine utilizing browser Web Audio API
+    class GameAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        return this.isMuted;
+      }
+
+      playTone(freq, type, duration, volume = 0.1) {
+        if (this.isMuted || !this.ctx) return;
+        
+        try {
+          // Resume if suspended by browser security
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+
+          const osc = this.ctx.createOscillator();
+          const gainNode = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+          // Custom Volume Envelope
+          gainNode.gain.setValueAtTime(volume, this.ctx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+
+          osc.connect(gainNode);
+          gainNode.connect(this.ctx.destination);
+
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+          console.error("Audio trigger failed: ", e);
+        }
+      }
+
+      playBeep() {
+        this.playTone(600, 'sine', 0.15, 0.12);
+      }
+
+      playSelect() {
+        this.playTone(880, 'sine', 0.08, 0.1);
+      }
+
+      playSuccess() {
+        // Arpeggio
+        const now = this.ctx ? this.ctx.currentTime : 0;
+        const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        freqs.forEach((f, i) => {
+          setTimeout(() => {
+            this.playTone(f, 'triangle', 0.3, 0.12);
+          }, i * 110);
+        });
+      }
+
+      playError() {
+        // Low buzzer tone
+        this.playTone(150, 'sawtooth', 0.45, 0.15);
+        setTimeout(() => {
+          this.playTone(120, 'sawtooth', 0.2, 0.15);
+        }, 150);
+      }
+
+      playUnlock() {
+        // Metallic sci-fi click & whistle
+        this.playTone(1200, 'sine', 0.1, 0.08);
+        setTimeout(() => {
+          this.playTone(1600, 'sine', 0.3, 0.12);
+        }, 80);
+      }
+    }
+
+    const audio = new GameAudioEngine();
+  </script>
+
+  <!-- Core Simulator Engine Logic -->
+  <script>
+    // Game Questions & Level Data structure
+    const levelData = [
+      {
+        id: 1,
+        title: "HAZARD RISK JUDGEMENT",
+        code: "SAFETY",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`,
+        question: "You notice a small oil leak near a walkway. It is not blocking movement yet, but workers are passing frequently.",
+        options: [
+          { text: "Place a warning sign only and continue monitoring", key: "A" },
+          { text: "Inform supervisor and arrange immediate barricading", key: "B" },
+          { text: "Wait for housekeeping since it is a minor spill", key: "C" },
+          { text: "Inform after shift since no accident has occurred", key: "D" }
+        ],
+        correct: "B"
+      },
+      {
+        id: 2,
+        title: "MACHINE ABNORMALITY RESPONSE",
+        code: "ALERT",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>`,
+        question: "A machine is running normally but has started producing an unusual intermittent metallic sound.",
+        options: [
+          { text: "Continue production and monitor closely for changes", key: "A" },
+          { text: "Reduce speed slightly and observe for 10–15 minutes", key: "B" },
+          { text: "Stop machine and report for inspection", key: "C" },
+          { text: "Ask operator to continue unless vibration increases", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 3,
+        title: "PROCESS DEVIATION HANDLING",
+        code: "PROCESS",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>`,
+        question: "A process parameter is slightly within tolerance but shows a repeated upward trend over last few cycles.",
+        options: [
+          { text: "Ignore since it is still within acceptable limits", key: "A" },
+          { text: "Adjust manually to center value immediately", key: "B" },
+          { text: "Log deviation and escalate for root cause analysis", key: "C" },
+          { text: "Continue production and wait for final failure", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 4,
+        title: "SHIFT HANDOVER CLARITY",
+        code: "CONNECT",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>`,
+        question: "During shift handover, verbal update is complete, but written log misses a recurring minor issue.",
+        options: [
+          { text: "Proceed based on verbal communication", key: "A" },
+          { text: "Cross-check logs and confirm machine condition before starting", key: "B" },
+          { text: "Assume written log is incomplete but non-critical", key: "C" },
+          { text: "Start work and clarify later if needed", key: "D" }
+        ],
+        correct: "B"
+      },
+      {
+        id: 5,
+        title: "QUALITY DECISION LOGIC",
+        code: "QUALITY",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
+        question: "A batch passes inspection, but previous 3 batches showed borderline values close to rejection limit.",
+        options: [
+          { text: "Approve since current batch is within specification", key: "A" },
+          { text: "Reject batch due to past trend", key: "B" },
+          { text: "Hold batch and escalate for trend analysis", key: "C" },
+          { text: "Reduce inspection standards to avoid delays", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 6,
+        title: "ENERGY & CONTROL DECISION",
+        code: "GREEN",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>`,
+        question: "Idle equipment is consuming electricity in a non-operational zone. Maintenance team is not available immediately.",
+        options: [
+          { text: "Switch off only main power supply if accessible", key: "A" },
+          { text: "Ignore and report during next maintenance cycle", key: "B" },
+          { text: "Inform supervisor and safely shut down if authorized", key: "C" },
+          { text: "Let it run to avoid restart issues", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 7,
+        title: "SAFETY BEHAVIOR INTERVENTION",
+        code: "HERO",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>`,
+        question: "A senior worker bypasses a safety guard, saying it slows down work and is “safe enough”.",
+        options: [
+          { text: "Report directly without discussion", key: "A" },
+          { text: "Politely stop activity and explain safety risk before escalating", key: "B" },
+          { text: "Join temporarily to avoid conflict", key: "C" },
+          { text: "Ignore due to experience of senior worker", key: "D" }
+        ],
+        correct: "B"
+      },
+      {
+        id: 8,
+        title: "PRESSURE VS SAFETY TRADE-OFF",
+        code: "SMART",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
+        question: "Production target is urgent. A machine shows early overheating warning but is still functional.",
+        options: [
+          { text: "Continue at reduced speed without stopping", key: "A" },
+          { text: "Stop only if temperature crosses critical limit", key: "B" },
+          { text: "Controlled shutdown and inspection before restart", key: "C" },
+          { text: "Increase cooling and continue full production", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 9,
+        title: "IMPROVEMENT VS STABILITY",
+        code: "INNOVATE",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364.364l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>`,
+        question: "A process is defect-free but requires repetitive manual effort causing delays and fatigue.",
+        options: [
+          { text: "Keep process unchanged to avoid risk", key: "A" },
+          { text: "Add more manpower to handle workload", key: "B" },
+          { text: "Suggest process redesign for efficiency improvement", key: "C" },
+          { text: "Reduce inspection steps to save time", key: "D" }
+        ],
+        correct: "C"
+      },
+      {
+        id: 10,
+        title: "FINAL INDUSTRIAL JUDGEMENT",
+        code: "GUARDIAN",
+        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"></path></svg>`,
+        question: "Which approach best reflects a mature industrial decision-making mindset?",
+        options: [
+          { text: "Prioritize output as long as no accident occurs", key: "A" },
+          { text: "Follow rules strictly even if efficiency is affected always", key: "B" },
+          { text: "Balance safety, quality, efficiency, and accountability in real-time decisions", key: "C" },
+          { text: "Escalate every small issue to avoid responsibility", key: "D" }
+        ],
+        correct: "C"
+      }
+    ];
+
+    // State Variables
+    let currentLevelIdx = 0;
+    let operatorName = "Guest Operator";
+    let operatorBadge = "TS-984";
+    let isGameRunning = false;
+    let secondsElapsed = 0;
+    let timerInterval = null;
+    let answeredLevels = Array(10).fill(false); // Whether the MCQ question is answered correctly
+    let decryptedLevels = Array(10).fill(false); // Whether code has been typed and disarmed
+    let levelAttempts = Array(10).fill(0); // Track exact click counts per sector
+    let incorrectAttempts = 0;
+    let totalAttempts = 0;
+
+    // DOM Selection
+    const loginScreen = document.getElementById("login-screen");
+    const gameScreen = document.getElementById("game-screen");
+    const completionScreen = document.getElementById("completion-screen");
+    const verificationScreen = document.getElementById("verification-screen");
+    const loginForm = document.getElementById("login-form");
+    const elapsedTimerSpan = document.getElementById("elapsed-timer");
+    const integrityValueSpan = document.getElementById("integrity-value");
+    
+    // Header & Info Display panels
+    const currentLevelIndexSpan = document.getElementById("current-level-index");
+    const currentLevelTitleHeading = document.getElementById("current-level-title");
+    const levelQuestionTextHeading = document.getElementById("level-question-text");
+    const levelCategoryIconDiv = document.getElementById("level-category-icon");
+    const quizOptionsContainer = document.getElementById("quiz-options-container");
+    const terminalIntegrityTag = document.getElementById("terminal-integrity-tag");
+    const operatorDisplayName = document.getElementById("operator-display-name");
+    const operatorRankDisplay = document.getElementById("operator-rank-display");
+    
+    // Warning Banner & Panels
+    const deviationBanner = document.getElementById("deviation-banner");
+    const deviationTextSpan = document.getElementById("deviation-text");
+    const lockoutPanel = document.getElementById("lockout-panel");
+    const revealedUnlockCodeSpan = document.getElementById("revealed-unlock-code");
+    const codeInputField = document.getElementById("code-input-field");
+    const injectCodeBtn = document.getElementById("inject-code-btn");
+    const verifyCodeBtn = document.getElementById("verify-code-btn");
+    const zoneStatusBadge = document.getElementById("zone-status-badge");
+    const levelIndicatorsContainer = document.getElementById("level-indicators-container");
+    const alertsTicker = document.getElementById("alerts-ticker");
+    
+    // Outro Verification elements
+    const verifyNameSpan = document.getElementById("verify-name");
+    const verifyBadgeSpan = document.getElementById("verify-badge");
+    const verifyTimeSpan = document.getElementById("verify-time");
+    const verifyAccuracySpan = document.getElementById("verify-accuracy");
+    const verifyCloseBtn = document.getElementById("verify-close-btn");
+
+    // Modal elements
+    const customConfirmModal = document.getElementById("custom-confirm-modal");
+    const confirmModalAbort = document.getElementById("confirm-modal-abort");
+    const confirmModalCancel = document.getElementById("confirm-modal-cancel");
+    const resetSimBtnModal = document.getElementById("reset-sim-btn-modal");
+    
+    // Outro Certificates controls
+    const downloadCanvasBtn = document.getElementById("download-canvas-btn");
+    const printCertBtn = document.getElementById("print-cert-btn");
+    const restartSimBtn = document.getElementById("restart-sim-btn");
+    const exportExcelBtn = document.getElementById("export-excel-btn");
+
+    // Sounds Controls Toggle Elements
+    const soundToggleBtn = document.getElementById("sound-toggle-btn");
+    const soundIconOn = document.getElementById("sound-icon-on");
+    const soundIconOff = document.getElementById("sound-icon-off");
+
+    // Check verification params on page load
+    window.addEventListener("load", () => {
+      // Auto-focus name field
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("verify") === "true") {
+        showVerificationScreen(urlParams);
+      } else {
+        document.getElementById("operator-name").focus();
+      }
+    });
+
+    // Handle incoming verified QR link parameters
+    function showVerificationScreen(params) {
+      loginScreen.classList.add("hidden");
+      gameScreen.classList.add("hidden");
+      completionScreen.classList.add("hidden");
+      verificationScreen.classList.remove("hidden");
+
+      verifyNameSpan.textContent = params.get("name") || "VALID OPERATOR";
+      verifyBadgeSpan.textContent = params.get("badge") || "SYS-GEN-1";
+      verifyTimeSpan.textContent = params.get("time") || "00:00:00";
+      verifyAccuracySpan.textContent = (params.get("rate") || "100") + "%";
+
+      verifyCloseBtn.onclick = () => {
+        verificationScreen.classList.add("hidden");
+        loginScreen.classList.remove("hidden");
+        // Clear params without reloading
+        window.history.pushState({}, document.title, window.location.pathname);
+      };
+    }
+
+    // Handle Sound Synthesis Toggle
+    soundToggleBtn.addEventListener("click", () => {
+      audio.init();
+      const isMuted = audio.toggleMute();
+      if (isMuted) {
+        soundIconOn.classList.add("hidden");
+        soundIconOff.classList.remove("hidden");
+      } else {
+        soundIconOn.classList.remove("hidden");
+        soundIconOff.classList.add("hidden");
+        audio.playSelect();
+      }
+    });
+
+    // Handle Login submission
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      audio.init(); // Initialize audio context on first meaningful user click
+
+      const nameVal = document.getElementById("operator-name").value.trim();
+      const idVal = document.getElementById("operator-id").value.trim();
+
+      if (nameVal) {
+        operatorName = nameVal;
+      }
+      if (idVal) {
+        operatorBadge = idVal.toUpperCase();
+      } else {
+        // Generate pseudo-random badge ID for immersion
+        operatorBadge = `OP-${Math.floor(100 + Math.random() * 900)}`;
+      }
+
+      audio.playUnlock();
+      startSimulation();
+    });
+
+    // Start Clock Tick
+    function startClock() {
+      secondsElapsed = 0;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        updateClockDisplay();
+      }, 1000);
+    }
+
+    function updateClockDisplay() {
+      const hrs = Math.floor(secondsElapsed / 3600);
+      const mins = Math.floor((secondsElapsed % 3600) / 60);
+      const secs = secondsElapsed % 60;
+      
+      const format = (unit) => String(unit).padStart(2, '0');
+      elapsedTimerSpan.textContent = `${format(hrs)}:${format(mins)}:${format(secs)}`;
+    }
+
+    // Main Simulator Init
+    function startSimulation() {
+      isGameRunning = true;
+      currentLevelIdx = 0;
+      answeredLevels = Array(10).fill(false);
+      decryptedLevels = Array(10).fill(false);
+      levelAttempts = Array(10).fill(0);
+      incorrectAttempts = 0;
+      totalAttempts = 0;
+
+      // Swap views
+      loginScreen.classList.add("hidden");
+      gameScreen.classList.remove("hidden");
+      completionScreen.classList.add("hidden");
+
+      // Set profile indicators
+      operatorDisplayName.textContent = operatorName;
+      updateLiveProgressPanel();
+      startClock();
+      loadLevel(0);
+      
+      postAlertMessage("System core initiated. All terminal gates locked.");
+    }
+
+    // Post Alert Message to Simulated Feed
+    function postAlertMessage(msg) {
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      alertsTicker.innerHTML = `<div class="mb-1 text-slate-400 font-semibold">[${timeStr}] <span class="text-amber-500">${msg}</span></div>` + alertsTicker.innerHTML;
+      alertsTicker.scrollTop = 0;
+    }
+
+    // Dynamic Level Population
+    function loadLevel(index) {
+      if (index < 0 || index >= levelData.length) return;
+      currentLevelIdx = index;
+      const data = levelData[index];
+
+      // Update Top Nav Terminal Info
+      currentLevelIndexSpan.textContent = `LEVEL ${String(data.id).padStart(2, '0')} / 10`;
+      currentLevelTitleHeading.textContent = data.title;
+      levelQuestionTextHeading.textContent = data.question;
+      levelCategoryIconDiv.innerHTML = data.icon;
+      terminalIntegrityTag.textContent = `GATE_SECURE_0${data.id}`;
+
+      // Update operator rank label dynamically based on levels unlocked
+      const rankMap = ["Ensign Tech", "Junior Safety Officer", "Senior Inspector", "Chief Controller", "Zone Director", "Master Guard"];
+      const rankIndex = Math.min(Math.floor(decryptedLevels.filter(Boolean).length / 2), rankMap.length - 1);
+      operatorRankDisplay.textContent = rankMap[rankIndex];
+
+      // Reset panels
+      lockoutPanel.classList.add("hidden");
+      deviationBanner.classList.add("hidden");
+      codeInputField.value = "";
+
+      // Change diagnostic status glow on terminal header
+      if (decryptedLevels[index]) {
+        // Level is already disarmed completely
+        zoneStatusBadge.className = "h-3.5 w-3.5 rounded-full bg-emerald-500 border border-emerald-500/30 glow-green";
+      } else if (answeredLevels[index]) {
+        // Decrypted but not yet disarmed
+        zoneStatusBadge.className = "h-3.5 w-3.5 rounded-full bg-amber-500 animate-pulse border border-amber-500/30 glow-amber";
+        showLockoutKeypad();
+      } else {
+        // Fully Locked
+        zoneStatusBadge.className = "h-3.5 w-3.5 rounded-full bg-rose-500 animate-pulse border border-rose-500/30 glow-red";
+      }
+
+      // Generate Option Cards
+      quizOptionsContainer.innerHTML = "";
+      data.options.forEach(opt => {
+        const isSelectedAndCorrect = (answeredLevels[index] && opt.key === data.correct);
+        
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-full text-left p-4 rounded-xl border transition-all duration-200 flex items-start gap-3 relative overflow-hidden group ${
+          isSelectedAndCorrect 
+          ? "bg-emerald-500/10 border-emerald-500 text-emerald-300 shadow-lg"
+          : "bg-slate-950/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-900"
+        }`;
+
+        // Disable options if already decrypted
+        if (answeredLevels[index]) {
+          btn.disabled = true;
+        }
+
+        btn.innerHTML = `
+          <div class="h-6 w-6 rounded-md flex items-center justify-center font-mono font-bold text-xs uppercase ${
+            isSelectedAndCorrect 
+            ? "bg-emerald-500 text-slate-950"
+            : "bg-slate-900 border border-slate-800 text-slate-400 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:border-amber-500 transition-colors"
+          }">${opt.key}</div>
+          <div class="flex-1 text-xs md:text-sm font-semibold pr-2 leading-relaxed">${opt.text}</div>
+          <div class="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-amber-500">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+          </div>
+        `;
+
+        btn.addEventListener("click", () => {
+          handleOptionSelection(opt.key);
+        });
+
+        quizOptionsContainer.appendChild(btn);
+      });
+
+      updateLiveProgressPanel();
+    }
+
+    // Handles MCQ options logic
+    function handleOptionSelection(selectedKey) {
+      audio.playSelect();
+      const currentLevel = levelData[currentLevelIdx];
+      totalAttempts++;
+      levelAttempts[currentLevelIdx]++;
+
+      if (selectedKey === currentLevel.correct) {
+        // SUCCESS Choice
+        audio.playSuccess();
+        answeredLevels[currentLevelIdx] = true;
+        postAlertMessage(`Zone ${currentLevelIdx + 1} choice matched protocols. Decrypted Code.`);
+        
+        // Load the level interface again (will show decrypted padlock screen or code inputs)
+        loadLevel(currentLevelIdx);
+      } else {
+        // DEVIATION WRONG Choice
+        audio.playError();
+        incorrectAttempts++;
+        updateIntegrityDisplay();
+        
+        // Show deviation warn banner
+        deviationBanner.classList.remove("hidden");
+        deviationTextSpan.textContent = `Attempt deviation at Zone ${currentLevelIdx + 1}. Selected directive threatens workflow integrity. Recalibrate and try again.`;
+        postAlertMessage(`[WARNING] Deviation anomaly logged at Zone ${currentLevelIdx + 1}!`);
+
+        // Decay effect animation
+        document.getElementById("quiz-question-container").classList.add("shake");
+        setTimeout(() => {
+          document.getElementById("quiz-question-container").classList.remove("shake");
+        }, 500);
+      }
+    }
+
+    // Updates Accuracy Integrity Panel UI
+    function updateIntegrityDisplay() {
+      const rate = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - incorrectAttempts) / totalAttempts) * 100));
+      integrityValueSpan.textContent = `${rate}%`;
+      
+      if (rate >= 80) {
+        integrityValueSpan.className = "text-lg font-bold text-emerald-400 tracking-wider mono-font";
+      } else if (rate >= 50) {
+        integrityValueSpan.className = "text-lg font-bold text-amber-400 tracking-wider mono-font";
+      } else {
+        integrityValueSpan.className = "text-lg font-bold text-rose-500 tracking-wider mono-font";
+      }
+    }
+
+    // Shows Keypad overlay when correctly answered to enforce the "Unlock Code" input
+    function showLockoutKeypad() {
+      const data = levelData[currentLevelIdx];
+      
+      // Auto fill or type
+      revealedUnlockCodeSpan.textContent = data.code;
+      lockoutPanel.classList.remove("hidden");
+      codeInputField.focus();
+
+      // Trigger automatic injection helper button
+      injectCodeBtn.onclick = () => {
+        audio.playBeep();
+        codeInputField.value = data.code;
+        postAlertMessage(`Bypassing typing. Injection chip executed.`);
+      };
+
+      // Key verification logic
+      const verifyCodeAction = () => {
+        const typedVal = codeInputField.value.trim().toUpperCase();
+        if (typedVal === data.code) {
+          // Disarmed!
+          audio.playUnlock();
+          decryptedLevels[currentLevelIdx] = true;
+          postAlertMessage(`Level ${currentLevelIdx + 1} locked safely. System fully secured.`);
+          
+          // Transition to next level automatically or show final screen
+          if (currentLevelIdx < levelData.length - 1) {
+            setTimeout(() => {
+              loadLevel(currentLevelIdx + 1);
+            }, 800);
+          } else {
+            // Check if all levels disarmed
+            const allFinished = decryptedLevels.every(Boolean);
+            if (allFinished) {
+              setTimeout(() => {
+                showFinalCompletionScreen();
+              }, 800);
+            } else {
+              postAlertMessage(`All terminal zones must be secured. Tap and resolve incomplete zones on maps.`);
+              loadLevel(currentLevelIdx);
+            }
+          }
+        } else {
+          // Wrong Code Input
+          audio.playError();
+          postAlertMessage(`Authorization Error. Decryption key mismatch.`);
+          codeInputField.value = "";
+          // Flash field red
+          codeInputField.classList.add("border-rose-500");
+          setTimeout(() => {
+            codeInputField.classList.remove("border-rose-500");
+          }, 600);
+        }
+      };
+
+      verifyCodeBtn.onclick = verifyCodeAction;
+      codeInputField.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          verifyCodeAction();
+        }
+      };
+    }
+
+    // Renders the System status navigator panel
+    function updateLiveProgressPanel() {
+      levelIndicatorsContainer.innerHTML = "";
+      
+      levelData.forEach((lvl, i) => {
+        const isCurrent = currentLevelIdx === i;
+        const isDisarmed = decryptedLevels[i];
+        const isAnsweredButLocked = answeredLevels[i] && !decryptedLevels[i];
+
+        let stateBg = "bg-slate-950 text-slate-500 border-slate-800 hover:bg-slate-900";
+        let statusIcon = `
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        `;
+
+        if (isDisarmed) {
+          stateBg = "bg-emerald-950/40 text-emerald-400 border-emerald-500/40 hover:bg-emerald-900/20";
+          statusIcon = `
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>
+          `;
+        } else if (isAnsweredButLocked) {
+          stateBg = "bg-amber-950/30 text-amber-500 border-amber-500/30 hover:bg-amber-900/10";
+          statusIcon = `
+            <svg class="w-4 h-4 text-amber-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+          `;
+        }
+
+        if (isCurrent) {
+          stateBg += " ring-2 ring-amber-500 border-transparent shadow-lg";
+        }
+
+        const indicator = document.createElement("button");
+        indicator.type = "button";
+        indicator.className = `w-full p-2.5 rounded-lg border text-left flex items-center justify-between transition-all duration-200 ${stateBg}`;
+        
+        indicator.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-bold">${String(lvl.id).padStart(2, '0')}</span>
+            <span class="text-[11px] font-semibold tracking-wide truncate max-w-[130px]">${lvl.title}</span>
+          </div>
+          <div>${statusIcon}</div>
+        `;
+
+        indicator.onclick = () => {
+          audio.playSelect();
+          loadLevel(i);
+        };
+
+        levelIndicatorsContainer.appendChild(indicator);
+      });
+    }
+
+    // Handles Game Complete / Certification Build
+    function showFinalCompletionScreen() {
+      clearInterval(timerInterval);
+      audio.playSuccess();
+      isGameRunning = false;
+
+      // Swap UI views
+      gameScreen.classList.add("hidden");
+      completionScreen.classList.remove("hidden");
+
+      // Generate Verification URL details for QR Code and Canvas
+      const finalRate = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - incorrectAttempts) / totalAttempts) * 100));
+      const verifyUrl = `${window.location.origin}${window.location.pathname}?verify=true&name=${encodeURIComponent(operatorName)}&badge=${encodeURIComponent(operatorBadge)}&time=${encodeURIComponent(elapsedTimerSpan.textContent)}&rate=${finalRate}`;
+
+      // Update Preview Row labels in Certificate box
+      document.querySelectorAll("#cert-operator-name").forEach(el => el.textContent = operatorName);
+      document.querySelectorAll("#cert-operator-badge").forEach(el => el.textContent = operatorBadge);
+      document.querySelectorAll("#cert-completion-time").forEach(el => el.textContent = elapsedTimerSpan.textContent);
+      document.querySelectorAll("#cert-integrity-score").forEach(el => el.textContent = `${finalRate}%`);
+
+      let rankText = "MASTER CONSOLE GUARDIAN";
+      if (finalRate >= 90) {
+        rankText = "CHIEF INDUSTRIAL GUARDIAN";
+      } else if (finalRate >= 70) {
+        rankText = "CERTIFIED SYSTEMS DEFENDER";
+      } else {
+        rankText = "PROBATIONARY FACILITY CONTROLLER";
+      }
+      document.querySelectorAll("#cert-operator-rank").forEach(el => el.textContent = rankText);
+
+      // Render Dynamic QR Code
+      const qrCanvas = document.getElementById("qr-canvas");
+      const qrObj = new QRious({
+        element: qrCanvas,
+        value: verifyUrl,
+        size: 200,
+        background: '#0f172a', // matching slate-900 background
+        foreground: '#f59e0b', // amber-500
+        level: 'H'
+      });
+
+      // Render HTML5 Canvas Certificate
+      renderCertificateCanvas(rankText, finalRate);
+    }
+
+    // Render Canva Dynamic Certificate Layout
+    function renderCertificateCanvas(rankText, accuracy) {
+      const canvas = document.getElementById("cert-canvas");
+      const ctx = canvas.getContext("2d");
+
+      // Set high definition resolution for canvas scaling (3:2 Aspect Ratio)
+      canvas.width = 1200;
+      canvas.height = 800;
+
+      // Solid background
+      ctx.fillStyle = "#020617"; // Slate-950
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Neon-green grid vector design
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.08)";
+      ctx.lineWidth = 1;
+      const gridSize = 40;
+      for (let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // Outer golden/hazard border frame
+      ctx.strokeStyle = "#f59e0b"; // amber-500
+      ctx.lineWidth = 8;
+      ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+      ctx.strokeStyle = "#0f172a"; // dark inset divider
+      ctx.lineWidth = 4;
+      ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+      // Hazard corners
+      ctx.fillStyle = "#f59e0b";
+      // Top Left Corner
+      ctx.beginPath();
+      ctx.moveTo(20, 20); ctx.lineTo(120, 20); ctx.lineTo(20, 120);
+      ctx.closePath(); ctx.fill();
+      // Top Right Corner
+      ctx.beginPath();
+      ctx.moveTo(canvas.width - 20, 20); ctx.lineTo(canvas.width - 120, 20); ctx.lineTo(canvas.width - 20, 120);
+      ctx.closePath(); ctx.fill();
+      // Bottom Left Corner
+      ctx.beginPath();
+      ctx.moveTo(20, canvas.height - 20); ctx.lineTo(120, canvas.height - 20); ctx.lineTo(20, canvas.height - 120);
+      ctx.closePath(); ctx.fill();
+      // Bottom Right Corner
+      ctx.beginPath();
+      ctx.moveTo(canvas.width - 20, canvas.height - 20); ctx.lineTo(canvas.width - 120, canvas.height - 20); ctx.lineTo(canvas.width - 20, canvas.height - 120);
+      ctx.closePath(); ctx.fill();
+
+      // Inside layout mask
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(50, 50, canvas.width - 100, canvas.height - 100);
+
+      // Blueprint crosshair design
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(50, 50, canvas.width - 100, canvas.height - 100);
+
+      // Heading block
+      ctx.shadowColor = "rgba(245, 158, 11, 0.3)";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#f59e0b"; // Amber color
+      ctx.font = "bold 24px 'Orbitron', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("INDUSTRIAL SECURITY MISSION DISARM CREDENTIAL", canvas.width / 2, 110);
+      ctx.shadowBlur = 0; // Reset shadow
+
+      // Badge ID Banner
+      ctx.fillStyle = "#334155"; // slate-700
+      ctx.fillRect(canvas.width / 2 - 200, 140, 400, 30);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 13px 'Share Tech Mono', monospace";
+      ctx.fillText(`TRANSMISSION PROTOCOL STATE: VERIFIED_TOKEN_STABLE`, canvas.width / 2, 160);
+
+      // Main Text body
+      ctx.fillStyle = "#94a3b8"; // Slate-400
+      ctx.font = "18px 'Inter', sans-serif";
+      ctx.fillText("This official system credential authorizes that command operator:", canvas.width / 2, 230);
+
+      // Name label
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 48px 'Orbitron', sans-serif";
+      ctx.fillText(operatorName.toUpperCase(), canvas.width / 2, 300);
+
+      // Inset gold line
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2 - 250, 325);
+      ctx.lineTo(canvas.width / 2 + 250, 325);
+      ctx.stroke();
+
+      // Rank achievement
+      ctx.fillStyle = "#f59e0b"; // Gold rank color
+      ctx.font = "bold 28px 'Orbitron', sans-serif";
+      ctx.fillText(rankText, canvas.width / 2, 375);
+
+      // Badge ID
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "18px 'Inter', sans-serif";
+      ctx.fillText(`Tactical Badge: ${operatorBadge}`, canvas.width / 2, 415);
+
+      // Metrics Grid Boxes
+      const boxWidth = 240;
+      const boxHeight = 90;
+      const boxY = 470;
+      const startX = canvas.width / 2 - 380;
+
+      const metrics = [
+        { label: "DECISION INTEGRITY", value: `${accuracy}%`, color: "#10b981" },
+        { label: "ELAPSED CLOCK", value: elapsedTimerSpan.textContent, color: "#38bdf8" },
+        { label: "STATUS GATES", value: "10 / 10 CLEAR", color: "#f59e0b" }
+      ];
+
+      metrics.forEach((m, idx) => {
+        const bx = startX + (idx * 270);
+        // Draw Glassmorphism Card
+        ctx.fillStyle = "#0f172a"; // dark slate
+        ctx.fillRect(bx, boxY, boxWidth, boxHeight);
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.8)";
+        ctx.strokeRect(bx, boxY, boxWidth, boxHeight);
+
+        // Badge indicator strip
+        ctx.fillStyle = m.color;
+        ctx.fillRect(bx, boxY, 6, boxHeight);
+
+        // Metric texts
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#64748b"; // gray-500
+        ctx.font = "bold 11px 'Orbitron', sans-serif";
+        ctx.fillText(m.label, bx + 20, boxY + 30);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 26px 'Share Tech Mono', monospace";
+        ctx.fillText(m.value, bx + 20, boxY + 68);
+      });
+
+      // Digital Validation Signatures
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 11px 'Share Tech Mono', monospace";
+      ctx.fillText("REPRESENTATIVE SEAL: COMMAND CORE", 80, 680);
+      ctx.fillText("HASH KEY: AES-256-SYSTEM-AUTHORIZED", 80, 700);
+
+      // Draw QR Code on the Canvas Certificate in Bottom Right Corner!
+      ctx.fillText("SCAN CERTIFICATE QR TO VERIFY", 860, 680);
+      const qrCanvasSrc = document.getElementById("qr-canvas");
+      ctx.drawImage(qrCanvasSrc, 940, 520, 140, 140);
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(940, 520, 140, 140);
+    }
+
+    // Canvas Downloader execution
+    downloadCanvasBtn.onclick = () => {
+      audio.playSelect();
+      const canvas = document.getElementById("cert-canvas");
+      const url = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.download = `Mission_Unlock_Credential_${operatorName.replace(/\s+/g, '_')}.png`;
+      link.href = url;
+      link.click();
+    };
+
+    // Excel spreadsheet CSV Generator
+    exportExcelBtn.onclick = () => {
+      audio.playSelect();
+      
+      let csv = "INDUSTRIAL MISSION UNLOCK - SECURITY GATE ANALYSIS\r\n";
+      csv += `Operator,${operatorName}\r\n`;
+      csv += `Tactical Badge ID,${operatorBadge}\r\n`;
+      csv += `Time Completed,${elapsedTimerSpan.textContent}\r\n`;
+      const finalRate = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - incorrectAttempts) / totalAttempts) * 100));
+      csv += `Decision Accuracy,${finalRate}%\r\n`;
+      csv += `Evaluation Date,${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}\r\n\r\n`;
+      
+      csv += "Zone ID,Challenge Category,Correct Choice,Required Key,Clicks Logged,Security State\r\n";
+      
+      levelData.forEach((lvl, idx) => {
+        const clicks = levelAttempts[idx] || 1;
+        const status = decryptedLevels[idx] ? "DISARMED & SECURED" : "LOCKED/BYPASSED";
+        csv += `${lvl.id},"${lvl.title}",${lvl.correct},${lvl.code},${clicks},${status}\r\n`;
+      });
+      
+      // Blob attachment execution
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `Mission_Log_Sheet_${operatorName.replace(/\s+/g, '_')}.csv`);
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      postAlertMessage("Spreadsheet logs exported successfully to local drive.");
+    };
+
+    // Modern styled modal controllers (Replacement of basic confirm() window)
+    resetSimBtnModal.onclick = () => {
+      audio.playTone(150, 'sawtooth', 0.2, 0.15);
+      customConfirmModal.classList.remove("hidden");
+    };
+
+    confirmModalCancel.onclick = () => {
+      audio.playSelect();
+      customConfirmModal.classList.add("hidden");
+    };
+
+    confirmModalAbort.onclick = () => {
+      audio.playError();
+      customConfirmModal.classList.add("hidden");
+      clearInterval(timerInterval);
+      isGameRunning = false;
+      gameScreen.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+      loginForm.reset();
+    };
+
+    // Restart button setup
+    restartSimBtn.onclick = () => {
+      audio.playSelect();
+      completionScreen.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+      loginForm.reset();
+    };
+
+    // Print / Export Certificate Data helper
+    printCertBtn.onclick = () => {
+      audio.playSelect();
+      window.print();
+    };
+  </script>
+</body>
+</html>
